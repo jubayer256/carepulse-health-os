@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
+import 'badges_sheet.dart';
+import 'health_wrapped_sheet.dart';
 
 class HealthScoreSheet extends ConsumerWidget {
   final int score;
@@ -87,6 +89,35 @@ class HealthScoreSheet extends ConsumerWidget {
           _row(isBn ? 'ঘুম (২৫%)' : 'Sleep (25%)', sleepRatio, AppColors.purple),
           const SizedBox(height: 12),
           _row(isBn ? 'ওষুধ (২৫%)' : 'Medicines (25%)', medsRatio, AppColors.primary),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+                  label: Text(isBn ? 'হেলথ র‍্যাপড' : 'Health Wrapped',
+                      style: const TextStyle(fontSize: 12.5)),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    openHealthWrappedViewer(context);
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.emoji_events_rounded,
+                      size: 17, color: AppColors.warning),
+                  label: Text(isBn ? 'ব্যাজ ও অর্জন' : 'Badges Wall',
+                      style: const TextStyle(fontSize: 12.5)),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    openBadgesWallSheet(context);
+                  },
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/services/pdf_report_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/premium_animations.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/sliding_segmented_control.dart';
 import '../../../core/widgets/staggered_entrance.dart';
@@ -247,16 +248,27 @@ class FamilyScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
 
-              // Refined Emergency ICE Card (no StaggeredEntrance inside async builder to avoid flicker)
+              // Refined 3D Flip Emergency ICE Card
               activeProfileAsync.when(
                 data: (p) {
                   if (p == null) return const SizedBox.shrink();
                   final isSelf = p['relation']?.toString() == 'Self';
-                  return Container(
+                  final allergies = p['allergies']?.toString() ?? 'None';
+                  final conditions = p['conditions']?.toString() ?? 'None';
+                  final mode = p['health_mode']?.toString() ?? 'Standard';
+
+                  Widget buildCardShell({
+                    required String title,
+                    required IconData icon,
+                    required List<Widget> rows,
+                    required String flipHint,
+                  }) {
+                    return Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: AppColors.danger.withValues(alpha: isDark ? 0.14 : 0.07),
+                        color: AppColors.danger
+                            .withValues(alpha: isDark ? 0.14 : 0.07),
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(
                           color: AppColors.danger.withValues(alpha: 0.18),
@@ -268,42 +280,52 @@ class FamilyScreen extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.danger.withValues(alpha: 0.16),
-                                      borderRadius: BorderRadius.circular(10),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.danger
+                                            .withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(icon,
+                                          size: 18, color: AppColors.danger),
                                     ),
-                                    child: const Icon(Icons.emergency_rounded,
-                                        size: 18, color: AppColors.danger),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  const Text(
-                                    'Emergency ICE Card',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16,
-                                      color: AppColors.danger,
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 16,
+                                          color: AppColors.danger,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               PressableScale(
                                 onTap: () {
                                   if (isSelf) {
                                     GoRouter.of(context).push('/profile');
                                   } else {
-                                    _openMemberSheet(context, existingProfile: p);
+                                    _openMemberSheet(context,
+                                        existingProfile: p);
                                   }
                                 },
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: AppColors.danger.withValues(alpha: 0.14),
+                                    color: AppColors.danger
+                                        .withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
@@ -319,34 +341,90 @@ class FamilyScreen extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 14),
-                          _iceRow(isBn ? 'নাম' : 'Name',
-                              '${p['name']} (${p['relation']})'),
-                          const SizedBox(height: 6),
-                          _iceRow(
-                            isBn ? 'রক্তের গ্রুপ' : 'Blood Group',
-                            settings.privacyMaskEnabled
-                                ? '••'
-                                : (p['blood_group']?.toString() ?? 'N/A'),
-                          ),
-                          const SizedBox(height: 6),
-                          _iceRow(
-                            isBn ? 'অ্যালার্জি' : 'Allergies',
-                            settings.privacyMaskEnabled
-                                ? '•••••'
-                                : (p['allergies']?.toString() ?? 'None'),
-                          ),
-                          const SizedBox(height: 6),
-                          _iceRow(
-                            isBn ? 'জরুরি নম্বর' : 'ICE Contact',
-                            settings.privacyMaskEnabled
-                                ? '••••••••••'
-                                : ((p['emergency_contact']?.toString().isNotEmpty ??
-                                        false)
-                                    ? p['emergency_contact'].toString()
-                                    : 'Not set'),
+                          ...rows,
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Icon(Icons.flip_rounded,
+                                  size: 13,
+                                  color:
+                                      AppColors.danger.withValues(alpha: 0.7)),
+                              const SizedBox(width: 4),
+                              Text(
+                                flipHint,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                      AppColors.danger.withValues(alpha: 0.75),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
+                    );
+                  }
+
+                  return FlipIceCard(
+                    front: buildCardShell(
+                      title: isBn ? 'জরুরি ICE কার্ড' : 'Emergency ICE Card',
+                      icon: Icons.emergency_rounded,
+                      flipHint: isBn
+                          ? 'অ্যালার্জি ও তথ্য দেখতে ট্যাপ করুন'
+                          : 'Tap card to flip for medical notes',
+                      rows: [
+                        _iceRow(isBn ? 'নাম' : 'Name',
+                            '${p['name']} (${p['relation']})'),
+                        const SizedBox(height: 6),
+                        _iceRow(
+                          isBn ? 'রক্তের গ্রুপ' : 'Blood Group',
+                          settings.privacyMaskEnabled
+                              ? '••'
+                              : (p['blood_group']?.toString() ?? 'N/A'),
+                        ),
+                        const SizedBox(height: 6),
+                        _iceRow(
+                          isBn ? 'জরুরি নম্বর' : 'ICE Contact',
+                          settings.privacyMaskEnabled
+                              ? '••••••••••'
+                              : ((p['emergency_contact']
+                                          ?.toString()
+                                          .isNotEmpty ??
+                                      false)
+                                  ? p['emergency_contact'].toString()
+                                  : 'Not set'),
+                        ),
+                      ],
+                    ),
+                    back: buildCardShell(
+                      title: isBn ? 'মেডিকেল তথ্য (ICE)' : 'Medical Notes (ICE)',
+                      icon: Icons.medical_information_rounded,
+                      flipHint: isBn
+                          ? 'সামনে ফিরতে ট্যাপ করুন'
+                          : 'Tap card to flip back',
+                      rows: [
+                        _iceRow(
+                          isBn ? 'অ্যালার্জি' : 'Allergies',
+                          settings.privacyMaskEnabled
+                              ? '•••••'
+                              : (allergies.isEmpty ? 'None' : allergies),
+                        ),
+                        const SizedBox(height: 6),
+                        _iceRow(
+                          isBn ? 'অবস্থা' : 'Conditions',
+                          settings.privacyMaskEnabled
+                              ? '•••••'
+                              : (conditions.isEmpty ? 'None' : conditions),
+                        ),
+                        const SizedBox(height: 6),
+                        _iceRow(
+                          isBn ? 'হেলথ মোড' : 'Health Mode',
+                          mode,
+                        ),
+                      ],
+                    ),
                   );
                 },
                 loading: () => const SizedBox.shrink(),

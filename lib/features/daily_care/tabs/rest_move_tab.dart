@@ -8,6 +8,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../home/widgets/sleep_sheet.dart';
 import '../../home/widgets/steps_sheet.dart';
+import '../widgets/guided_workouts_sheet.dart';
+import '../widgets/womens_care_sheet.dart';
 
 class RestMoveTab extends ConsumerStatefulWidget {
   const RestMoveTab({super.key});
@@ -138,6 +140,10 @@ class _RestMoveTabState extends ConsumerState<RestMoveTab>
     final wellness = ref.watch(todayWellnessProvider).valueOrNull;
     final sleep = (wellness?['sleep_hours'] as num?)?.toDouble() ?? 0.0;
     final steps = (wellness?['steps'] as int?) ?? 0;
+    final activeProfile = ref.watch(activeProfileProvider).valueOrNull;
+    final showWomensCare = settings.womensCareEnabled ||
+        activeProfile?['gender']?.toString() == 'Female' ||
+        activeProfile?['active_mode']?.toString() == 'womens_care';
 
     return ListView(
       physics: const BouncingScrollPhysics(
@@ -145,6 +151,35 @@ class _RestMoveTabState extends ConsumerState<RestMoveTab>
       ),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
       children: [
+        // Guided Stretches, Workouts & Modular Women's Care
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.success,
+              ),
+              icon: const Icon(Icons.fitness_center_rounded, size: 17),
+              label: Text(
+                isBn ? 'গাইডেড ব্যায়াম ও স্ট্রেচ' : 'Guided Stretches & HIIT',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              onPressed: () => openGuidedWorkoutsSheet(context),
+            ),
+            if (showWomensCare)
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.favorite_border_rounded,
+                    size: 17, color: Color(0xFFE11D48)),
+                label: Text(
+                  isBn ? 'নারী ও মাতৃস্বাস্থ্য' : 'Women’s & Cycle Care',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                onPressed: () => openWomensCareSheet(context),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
         // 1. Sleep Card & 90-Min Cycle + Wind-Down
         Container(
           padding: const EdgeInsets.all(16),

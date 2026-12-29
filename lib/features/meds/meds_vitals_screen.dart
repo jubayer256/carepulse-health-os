@@ -10,9 +10,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/disclaimer_banner.dart';
 import '../../core/widgets/gauge_meter.dart';
+import '../../core/widgets/premium_animations.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/widgets/sliding_segmented_control.dart';
 import '../../core/widgets/staggered_entrance.dart';
+import 'widgets/meds_clinical_sheets.dart';
+import 'widgets/vitals_clinical_sheets.dart';
 
 class MedsVitalsScreen extends ConsumerStatefulWidget {
   const MedsVitalsScreen({super.key});
@@ -121,6 +124,53 @@ class _MedicationsTab extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Clinical Medication Vault & Care Tools
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.cardDark : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: AppColors.softCardShadow(isDark),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isBn ? 'ক্লিনিক্যাল ও মেডিকেল ভল্ট' : 'Clinical & Medical Vault',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.medical_services_rounded, size: 16),
+                        label: const Text('Medicine Box', style: TextStyle(fontSize: 12)),
+                        onPressed: () => openMedicineBoxSheet(context),
+                      ),
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.warning_amber_rounded, size: 16),
+                        label: const Text('Interactions', style: TextStyle(fontSize: 12)),
+                        onPressed: () => openInteractionCheckerSheet(context),
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.event_note_rounded, size: 16),
+                        label: const Text('Visits & Vaccines', style: TextStyle(fontSize: 12)),
+                        onPressed: () => openAppointmentsVaccinesSheet(context),
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.receipt_long_rounded, size: 16),
+                        label: const Text('Expenses', style: TextStyle(fontSize: 12)),
+                        onPressed: () => openExpensesSheet(context),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 14),
@@ -696,7 +746,8 @@ class _VitalsHubTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bpAsync = ref.watch(bpLogsProvider);
     final sugarAsync = ref.watch(sugarLogsProvider);
-    final isBn = ref.watch(appSettingsProvider).isBengali;
+    final settings = ref.watch(appSettingsProvider);
+    final isBn = settings.isBengali;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
@@ -704,6 +755,57 @@ class _VitalsHubTab extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.cardDark : Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: AppColors.softCardShadow(isDark),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isBn ? 'লাইভ পালস ট্রেস (ডিসপ্লে)' : 'Vitals Monitor Trace',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.danger),
+                ),
+                LiveEcgBanner(reduceAnimations: settings.reduceAnimations),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Clinical Vitals Quick Tools
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.thermostat_rounded,
+                    size: 16, color: AppColors.danger),
+                label: const Text('Fever & Safe Dose',
+                    style: TextStyle(fontSize: 12)),
+                onPressed: () => openFeverTrackerSheet(context),
+              ),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.air_rounded,
+                    size: 16, color: AppColors.info),
+                label:
+                    const Text('Inhaler Puff', style: TextStyle(fontSize: 12)),
+                onPressed: () => openInhalerSheet(context),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.monitor_heart_rounded,
+                    size: 16, color: AppColors.danger),
+                label: const Text('15s Pulse / HRV',
+                    style: TextStyle(fontSize: 12)),
+                onPressed: () => openPulseCheckSheet(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           DisclaimerBanner(isBengali: isBn),
           const SizedBox(height: 16),
 
@@ -753,6 +855,7 @@ class _VitalsHubTab extends ConsumerWidget {
                         height: 200,
                         child: LineChart(
                           LineChartData(
+                            lineTouchData: const LineTouchData(enabled: true),
                             gridData: const FlGridData(show: true),
                             titlesData: const FlTitlesData(
                               topTitles: AxisTitles(

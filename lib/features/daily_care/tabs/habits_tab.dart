@@ -9,6 +9,7 @@ import '../../../core/widgets/app_popup.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/premium_animations.dart';
 import '../../../core/widgets/pressable_scale.dart';
 
 class HabitsTab extends ConsumerStatefulWidget {
@@ -23,7 +24,6 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
   Timer? _fastTimer;
   final _fastTickVN = ValueNotifier<int>(0);
 
-  // 2-Min Guided Brushing Timer
   Timer? _brushTimer;
   final _brushSecsVN = ValueNotifier<int>(120);
   final _brushRunningVN = ValueNotifier<bool>(false);
@@ -68,6 +68,8 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
         _brushRunningVN.value = false;
         _brushSecsVN.value = 120;
         HapticFeedback.mediumImpact();
+        ConfettiBurstOverlay.show(context);
+        AppToast.show(context, '2-Minute Brushing Complete ✓');
       } else {
         if (next % 30 == 0) HapticFeedback.lightImpact();
         _brushSecsVN.value = next;
@@ -184,15 +186,19 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isBn ? 'অভ্যাস ত্যাগ ট্র্যাকার' : 'Bad Habit Quit Tracker',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  Expanded(
+                    child: Text(
+                      isBn ? 'অভ্যাস ত্যাগ ট্র্যাকার' : 'Bad Habit Quit Tracker',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   TextButton(
                     onPressed: _openAddQuitSheet,
                     child: const Text('+ Add'),
@@ -211,9 +217,9 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                   final diff = DateTime.now().difference(quitAt);
                   final days = diff.inDays;
                   final hours = diff.inHours % 24;
-                  final saved =
-                      ((diff.inHours / 24.0) * ((q['daily_cost'] as num?)?.toDouble() ?? 0))
-                          .round();
+                  final saved = ((diff.inHours / 24.0) *
+                          ((q['daily_cost'] as num?)?.toDouble() ?? 0))
+                      .round();
                   return Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Container(
@@ -230,10 +236,16 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(q['habit_name'].toString(),
-                                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                                Text(
+                                  q['habit_name'].toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
                                 Text(
                                   '${days}d ${hours}h clean • Saved ${q['currency']}$saved',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: AppColors.success,
                                     fontWeight: FontWeight.w700,
@@ -243,6 +255,7 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                               ],
                             ),
                           ),
+                          const SizedBox(width: 6),
                           TextButton(
                             onPressed: () async {
                               final ok = await AppPopup.showConfirm(
@@ -275,7 +288,7 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
         ),
         const SizedBox(height: 14),
 
-        // 2. Intermittent Fasting Timer
+        // 2. Intermittent Fasting Timer (Zero Overflow!)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -299,24 +312,22 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                   ? 'Ready'
                   : (elapsed.inHours < 4
                       ? 'Fed State'
-                      : (elapsed.inHours < 12 ? 'Transition' : 'Fat Utilization'));
+                      : (elapsed.inHours < 12 ? 'Transition' : 'Fat Burn'));
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          isBn ? 'ইন্টারমিটেন্ট ফাস্টিং' : 'Intermittent Fasting',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
+                      Text(
+                        isBn ? 'ইন্টারমিটেন্ট ফাস্টিং' : 'Intermittent Fasting',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       if (settings.ramadanMode)
                         Container(
@@ -340,6 +351,7 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 6,
                     children: [16, 18, 20].map((hrs) {
                       return ChoiceChip(
                         label: Text('$hrs:${24 - hrs}'),
@@ -350,7 +362,7 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
@@ -360,16 +372,20 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                       backgroundColor: AppColors.primary.withValues(alpha: 0.14),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        active
-                            ? '${elapsed.inHours}h ${elapsed.inMinutes % 60}m / ${settings.fastingTargetHours}h • $stage'
-                            : 'Target: ${settings.fastingTargetHours}h • Educational estimate',
-                        style: Theme.of(context).textTheme.bodySmall,
+                      Expanded(
+                        child: Text(
+                          active
+                              ? '${elapsed.inHours}h ${elapsed.inMinutes % 60}m / ${settings.fastingTargetHours}h • $stage'
+                              : 'Target: ${settings.fastingTargetHours}h • Educational estimate',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ),
+                      const SizedBox(width: 10),
                       FilledButton.tonal(
                         onPressed: () {
                           ref.read(appSettingsProvider.notifier).setFastingState(
@@ -388,7 +404,7 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
         ),
         const SizedBox(height: 14),
 
-        // 3. Caffeine Tracker & Sleep Cut-Off
+        // 3. Caffeine Tracker & Sleep Cut-Off (Zero Overflow!)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -400,22 +416,30 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isBn ? 'ক্যাফেইন ট্র্যাকার' : 'Caffeine Tracker',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  Expanded(
+                    child: Text(
+                      isBn ? 'ক্যাফেইন ট্র্যাকার' : 'Caffeine Tracker',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
                   ),
-                  Text(
-                    '$totalCaffeine / ${settings.caffeineLimitMg} mg',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: totalCaffeine > settings.caffeineLimitMg
-                          ? AppColors.danger
-                          : AppColors.warning,
+                  const SizedBox(width: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AnimatedCounterText(
+                      value: totalCaffeine.toDouble(),
+                      suffix: ' / ${settings.caffeineLimitMg} mg',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: totalCaffeine > settings.caffeineLimitMg
+                            ? AppColors.danger
+                            : AppColors.warning,
+                      ),
                     ),
                   ),
                 ],
@@ -461,7 +485,7 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
         ),
         const SizedBox(height: 14),
 
-        // 4. Oral & Dental Care Card
+        // 4. Oral & Dental Care Card with 4-Quadrant Dental Ring (Zero Overflow!)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -473,34 +497,61 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
-                    child: Text(
-                      isBn ? 'দাঁত ও ওরাল কেয়ার' : 'Oral & Dental Care',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isBn ? 'দাঁত ও ওরাল কেয়ার' : 'Oral & Dental Care',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        ValueListenableBuilder<int>(
+                          valueListenable: _brushSecsVN,
+                          builder: (context, secs, _) {
+                            final quadIdx = ((120 - secs) ~/ 30).clamp(0, 3);
+                            final quadName = switch (quadIdx) {
+                              0 => 'Upper Left',
+                              1 => 'Upper Right',
+                              2 => 'Lower Left',
+                              _ => 'Lower Right',
+                            };
+                            return ValueListenableBuilder<bool>(
+                              valueListenable: _brushRunningVN,
+                              builder: (context, running, _) {
+                                return FilledButton.tonal(
+                                  onPressed: _toggleBrushTimer,
+                                  child: Text(
+                                    running ? 'Pause • $quadName' : 'Start 2m Timer',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 12),
                   ValueListenableBuilder<int>(
                     valueListenable: _brushSecsVN,
                     builder: (context, secs, _) {
-                      final quad = switch ((120 - secs) ~/ 30) {
-                        0 => 'Upper Left',
-                        1 => 'Upper Right',
-                        2 => 'Lower Left',
-                        _ => 'Lower Right',
-                      };
+                      final quadIdx = ((120 - secs) ~/ 30).clamp(0, 3);
                       return ValueListenableBuilder<bool>(
                         valueListenable: _brushRunningVN,
                         builder: (context, running, _) {
-                          return FilledButton.tonal(
-                            onPressed: _toggleBrushTimer,
-                            child: Text(running ? '$secs s ($quad)' : '2m Brush Timer'),
+                          return DentalQuadrantRing(
+                            activeQuadrant: quadIdx,
+                            isRunning: running,
+                            secondsLeft: secs,
                           );
                         },
                       );
@@ -508,9 +559,10 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 6,
                 children: [
                   FilterChip(
                     label: const Text('Brush AM'),
@@ -537,16 +589,16 @@ class _HabitsTabState extends ConsumerState<HabitsTab>
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
                       'Toothbrush replacement: $brushDaysLeft days left',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   TextButton(
                     onPressed: () {
                       ref

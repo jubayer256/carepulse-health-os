@@ -6,13 +6,18 @@ import '../../core/database/app_database.dart';
 import '../../core/database/seed_data.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_popup.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/disclaimer_banner.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/widgets/sliding_segmented_control.dart';
 import '../../core/widgets/staggered_entrance.dart';
 import 'widgets/add_food_sheet.dart';
+import 'widgets/body_map_sheet.dart';
+import 'widgets/clinical_screeners_tools.dart';
+import 'widgets/first_aid_tools.dart';
 import 'widgets/food_detail_sheets.dart';
 
 class ToolsScreen extends ConsumerStatefulWidget {
@@ -249,99 +254,237 @@ class _FirstAidTab extends ConsumerStatefulWidget {
 
 class _FirstAidTabState extends ConsumerState<_FirstAidTab>
     with AutomaticKeepAliveClientMixin {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isBn = ref.watch(appSettingsProvider).isBengali;
+    final settings = ref.watch(appSettingsProvider);
+    final isBn = settings.isBengali;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final topics = SeedData.firstAidTopics.where((t) {
+      if (_query.isEmpty) return true;
+      return t.titleEn.toLowerCase().contains(_query) ||
+          t.titleBn.contains(_query);
+    }).toList();
 
-    return ListView.separated(
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
-      itemCount: SeedData.firstAidTopics.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final topic = SeedData.firstAidTopics[index];
-        final isEmergency = topic.urgency == 'Emergency';
-        final color = isEmergency ? AppColors.danger : AppColors.warning;
-        final steps = isBn ? topic.stepsBn : topic.stepsEn;
-
-        return StaggeredEntrance(
-          index: index,
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.cardDark : Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: AppColors.softCardShadow(isDark),
-            ),
-            child: Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.medical_services_rounded,
-                      color: color, size: 20),
-                ),
-                title: Text(
-                  isBn ? topic.titleBn : topic.titleEn,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w800, fontSize: 15),
-                ),
-                subtitle: Text(
-                  topic.urgency,
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
-                ),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        // Emergency & Blood Donation Quick Hub
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.danger.withValues(alpha: isDark ? 0.14 : 0.07),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppColors.danger.withValues(alpha: 0.2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  ...steps.asMap().entries.map(
-                        (e) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${e.key + 1}. ',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800),
-                              ),
-                              Expanded(child: Text(e.value)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                  const Icon(Icons.emergency_rounded,
+                      color: AppColors.danger, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
                     child: Text(
-                      topic.doNotEn,
+                      isBn
+                          ? 'জরুরি সিপিআর ও রক্তদান টুলস'
+                          : 'Live CPR, Blood & Emergency Hub',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
                         color: AppColors.danger,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.danger,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                    ),
+                    icon: const Icon(Icons.favorite_rounded, size: 16),
+                    label: Text(
+                      isBn ? 'CPR ১১০ BPM' : 'CPR 110 BPM',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: () => openCprMetronomeSheet(context),
+                  ),
+                  FilledButton.tonalIcon(
+                    icon: const Icon(Icons.bloodtype_rounded,
+                        size: 16, color: AppColors.danger),
+                    label: Text(
+                      isBn ? 'রক্তদান' : 'Blood Donor',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: () => openBloodDonationSheet(context),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.call_rounded,
+                        size: 16, color: AppColors.danger),
+                    label: Text(
+                      '${isBn ? "জরুরি" : "Call"} ${settings.emergencyNumber}',
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.danger),
+                    ),
+                    onPressed: () async {
+                      final ok = await AppPopup.showConfirm(
+                        context,
+                        title: isBn ? 'জরুরি নম্বর কপি/কল' : 'Emergency Number',
+                        message: isBn
+                            ? 'জরুরি সেবা নম্বর ${settings.emergencyNumber} ক্লিপবোর্ডে কপি করতে চান?'
+                            : 'Copy emergency helpline ${settings.emergencyNumber} to clipboard so you can dial immediately?',
+                        confirmLabel: isBn ? 'কপি করুন' : 'Copy Number',
+                        icon: Icons.call_rounded,
+                        color: AppColors.danger,
+                      );
+                      if (ok == true) {
+                        await Clipboard.setData(
+                            ClipboardData(text: settings.emergencyNumber));
+                        if (context.mounted) {
+                          AppToast.show(context,
+                              'Copied ${settings.emergencyNumber} ✓');
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+        const SizedBox(height: 12),
+        AppTextField(
+          label: isBn ? 'প্রাথমিক চিকিৎসা খুঁজুন' : 'Search First Aid Guide',
+          controller: _searchCtrl,
+          hintText: isBn ? 'পোড়া, সাপ, স্ট্রোক...' : 'Burns, Stroke, Choking...',
+          prefixIcon: Icons.search_rounded,
+          onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+        ),
+        const SizedBox(height: 12),
+        ...topics.asMap().entries.map((entry) {
+          final index = entry.key;
+          final topic = entry.value;
+          final isEmergency = topic.urgency == 'Emergency';
+          final color = isEmergency ? AppColors.danger : AppColors.warning;
+          final steps = isBn ? topic.stepsBn : topic.stepsEn;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: StaggeredEntrance(
+              index: index,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.cardDark : Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: AppColors.softCardShadow(isDark),
+                ),
+                child: Theme(
+                  data: Theme.of(context)
+                      .copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.medical_services_rounded,
+                          color: color, size: 20),
+                    ),
+                    title: Text(
+                      isBn ? topic.titleBn : topic.titleEn,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
+                    subtitle: Text(
+                      topic.urgency,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                    childrenPadding:
+                        const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    children: [
+                      ...steps.asMap().entries.map(
+                            (e) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 20,
+                                    height: 20,
+                                    margin: const EdgeInsets.only(right: 8),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.success
+                                          .withValues(alpha: 0.14),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        '${e.key + 1}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 11,
+                                          color: AppColors.success,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(child: Text(e.value)),
+                                ],
+                              ),
+                            ),
+                          ),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.danger.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          topic.doNotEn,
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
     );
   }
 }
@@ -421,21 +564,7 @@ class _LabDictionaryTabState extends State<_LabDictionaryTab>
                         childrenPadding:
                             const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         children: [
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('বাংলা নাম: ${lab['name_bn']}'),
-                                const SizedBox(height: 4),
-                                Text('উদ্দেশ্য: ${lab['purpose_bn']}'),
-                                const SizedBox(height: 4),
-                                Text('বেশি হলে: ${lab['high_cause_bn']}'),
-                                const SizedBox(height: 4),
-                                Text('কম হলে: ${lab['low_cause_bn']}'),
-                              ],
-                            ),
-                          ),
+                          _LabRangeVisualizer(lab: lab),
                         ],
                       ),
                     ),
@@ -1108,9 +1237,199 @@ class _CalculatorsTabState extends State<_CalculatorsTab>
             ),
           ),
           const SizedBox(height: 14),
+          // Premium Offline Clinical Tools Hub
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.cardDark : Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: AppColors.softCardShadow(isDark),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Clinical & Sensory Hub',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      icon: const Icon(Icons.accessibility_new_rounded, size: 17),
+                      label: const Text('2D Body Map', style: TextStyle(fontSize: 12)),
+                      onPressed: () => openBodyMapSheet(context),
+                    ),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.psychology_alt_rounded, size: 17),
+                      label: const Text('PHQ-9 Mood', style: TextStyle(fontSize: 12)),
+                      onPressed: () => openSelfScreenerSheet(context, 'PHQ9'),
+                    ),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.spa_rounded, size: 17),
+                      label: const Text('GAD-7 Anxiety', style: TextStyle(fontSize: 12)),
+                      onPressed: () => openSelfScreenerSheet(context, 'GAD7'),
+                    ),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.bolt_rounded, size: 17),
+                      label: const Text('PSS-10 Stress', style: TextStyle(fontSize: 12)),
+                      onPressed: () => openSelfScreenerSheet(context, 'PSS10'),
+                    ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.visibility_rounded, size: 17),
+                      label: const Text('Sensory Checks', style: TextStyle(fontSize: 12)),
+                      onPressed: () => openSensoryChecksSheet(context, 'color'),
+                    ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.wb_cloudy_rounded, size: 17),
+                      label: const Text('Seasonal Care', style: TextStyle(fontSize: 12)),
+                      onPressed: () => openSeasonalCareSheet(context),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           const DisclaimerBanner(),
         ],
       ),
+    );
+  }
+}
+
+class _LabRangeVisualizer extends StatefulWidget {
+  final Map<String, dynamic> lab;
+  const _LabRangeVisualizer({required this.lab});
+
+  @override
+  State<_LabRangeVisualizer> createState() => _LabRangeVisualizerState();
+}
+
+class _LabRangeVisualizerState extends State<_LabRangeVisualizer> {
+  final _valCtrl = TextEditingController();
+  double? _entered;
+
+  @override
+  void dispose() {
+    _valCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final min = (widget.lab['normal_min'] as num).toDouble();
+    final max = (widget.lab['normal_max'] as num).toDouble();
+    final unit = widget.lab['unit'].toString();
+    final span = (max - min).abs() < 0.001 ? 10.0 : (max - min);
+    final plotMin = (min - span * 0.5).clamp(0.0, double.infinity);
+    final plotMax = max + span * 0.5;
+
+    final val = _entered;
+    String statusText = '';
+    Color statusColor = AppColors.primary;
+    double normPos = 0.5;
+    if (val != null) {
+      normPos = ((val - plotMin) / (plotMax - plotMin)).clamp(0.0, 1.0);
+      if (val < min) {
+        statusText = 'Below Normal ($val $unit)';
+        statusColor = AppColors.warning;
+      } else if (val > max) {
+        statusText = 'Above Normal ($val $unit)';
+        statusColor = AppColors.danger;
+      } else {
+        statusText = 'In Normal Range ($val $unit)';
+        statusColor = AppColors.success;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('বাংলা নাম: ${widget.lab['name_bn']}',
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('উদ্দেশ্য: ${widget.lab['purpose_bn']}',
+            style: const TextStyle(fontSize: 12.5, height: 1.35)),
+        const SizedBox(height: 4),
+        Text('বেশি হলে: ${widget.lab['high_cause_bn']}',
+            style: const TextStyle(fontSize: 12.5, height: 1.35)),
+        const SizedBox(height: 4),
+        Text('কম হলে: ${widget.lab['low_cause_bn']}',
+            style: const TextStyle(fontSize: 12.5, height: 1.35)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: AppTextField(
+                label: 'Plot Your Value ($unit)',
+                controller: _valCtrl,
+                hintText: '${min.toStringAsFixed(1)} - ${max.toStringAsFixed(1)}',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (v) => setState(() => _entered = double.tryParse(v)),
+              ),
+            ),
+          ],
+        ),
+        if (val != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            statusText,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+              color: statusColor,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 22,
+            child: LayoutBuilder(
+              builder: (context, c) {
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    Container(
+                      height: 10,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        gradient: const LinearGradient(
+                          colors: [
+                            AppColors.warning,
+                            AppColors.success,
+                            AppColors.success,
+                            AppColors.danger,
+                          ],
+                          stops: [0.0, 0.25, 0.75, 1.0],
+                        ),
+                      ),
+                    ),
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      left: (normPos * (c.maxWidth - 16)).clamp(0.0, c.maxWidth - 16),
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: statusColor, width: 3),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -22,7 +22,7 @@ class AppDatabase {
 
     return openDatabase(
       path,
-      version: 5,
+      version: 6,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -42,6 +42,9 @@ class AppDatabase {
         }
         if (oldVersion < 5) {
           await _upgradeToV5(db);
+        }
+        if (oldVersion < 6) {
+          await _upgradeToV6(db);
         }
       },
     );
@@ -178,6 +181,120 @@ class AppDatabase {
         drink_name TEXT NOT NULL,
         mg INTEGER NOT NULL,
         recorded_at TEXT NOT NULL,
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+  }
+
+  Future<void> _upgradeToV6(Database db) async {
+    for (final test in SeedData.labDictionary) {
+      await db.insert(
+        'offline_lab_dictionary',
+        test,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS medicine_box (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'First Aid',
+        qty INTEGER NOT NULL DEFAULT 1,
+        expiry_date TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS appointments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        doctor_name TEXT NOT NULL,
+        specialty TEXT NOT NULL DEFAULT '',
+        hospital TEXT NOT NULL DEFAULT '',
+        visit_at TEXT NOT NULL,
+        questions_json TEXT NOT NULL DEFAULT '[]',
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS vaccinations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        vaccine_name TEXT NOT NULL,
+        dose_label TEXT NOT NULL DEFAULT 'Dose 1',
+        status TEXT NOT NULL DEFAULT 'Due',
+        due_date TEXT NOT NULL DEFAULT '',
+        completed_date TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS screener_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        screener_type TEXT NOT NULL,
+        score INTEGER NOT NULL,
+        max_score INTEGER NOT NULL,
+        severity TEXT NOT NULL,
+        recorded_at TEXT NOT NULL,
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sensory_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        test_type TEXT NOT NULL,
+        result_value REAL NOT NULL,
+        result_label TEXT NOT NULL DEFAULT '',
+        recorded_at TEXT NOT NULL,
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS blood_donations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        donated_at TEXT NOT NULL,
+        center TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cycle_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        flow TEXT NOT NULL DEFAULT 'Medium',
+        symptoms_json TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        UNIQUE(profile_id, date),
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pregnancy_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        log_type TEXT NOT NULL,
+        value_int INTEGER NOT NULL DEFAULT 0,
+        duration_sec INTEGER NOT NULL DEFAULT 0,
+        recorded_at TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS unlocked_badges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        badge_id TEXT NOT NULL,
+        unlocked_at TEXT NOT NULL,
+        UNIQUE(profile_id, badge_id),
         FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
       )
     ''');
@@ -405,6 +522,8 @@ class AppDatabase {
         FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
       )
     ''');
+
+    await _upgradeToV6(db);
 
     await db.execute('CREATE INDEX idx_vitals_profile_type ON vitals_logs(profile_id, type, recorded_at)');
     await db.execute('CREATE INDEX idx_meds_profile ON medicines(profile_id, is_active)');
@@ -978,6 +1097,192 @@ class AppDatabase {
     await db.delete('caffeine_logs', where: 'id = ?', whereArgs: [id]);
   }
 
+  // ---------------- V6 Clinical, Sensory, Donation, Women's & Badges ----------------
+  Future<List<Map<String, dynamic>>> getMedicineBox(int profileId) async {
+    final db = await database;
+    return db.query('medicine_box',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'expiry_date ASC');
+  }
+
+  Future<int> insertMedicineBoxItem(Map<String, dynamic> data) async {
+    final db = await database;
+    return db.insert('medicine_box', data);
+  }
+
+  Future<void> updateMedicineBoxQty(int id, int qty) async {
+    final db = await database;
+    await db.update('medicine_box', {'qty': qty}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteMedicineBoxItem(int id) async {
+    final db = await database;
+    await db.delete('medicine_box', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Map<String, dynamic>>> getAppointments(int profileId) async {
+    final db = await database;
+    return db.query('appointments',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'visit_at ASC');
+  }
+
+  Future<int> insertAppointment(Map<String, dynamic> data) async {
+    final db = await database;
+    return db.insert('appointments', data);
+  }
+
+  Future<void> updateAppointment(int id, Map<String, dynamic> data) async {
+    final db = await database;
+    await db.update('appointments', data, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteAppointment(int id) async {
+    final db = await database;
+    await db.delete('appointments', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Map<String, dynamic>>> getVaccinations(int profileId) async {
+    final db = await database;
+    return db.query('vaccinations',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'id DESC');
+  }
+
+  Future<int> insertVaccination(Map<String, dynamic> data) async {
+    final db = await database;
+    return db.insert('vaccinations', data);
+  }
+
+  Future<void> updateVaccinationStatus(int id, String status, String completedDate) async {
+    final db = await database;
+    await db.update(
+      'vaccinations',
+      {'status': status, 'completed_date': completedDate},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteVaccination(int id) async {
+    final db = await database;
+    await db.delete('vaccinations', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteExpense(int id) async {
+    final db = await database;
+    await db.delete('health_expenses', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Map<String, dynamic>>> getScreenerLogs(int profileId) async {
+    final db = await database;
+    return db.query('screener_logs',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'recorded_at DESC');
+  }
+
+  Future<int> insertScreenerLog(Map<String, dynamic> data) async {
+    final db = await database;
+    return db.insert('screener_logs', data);
+  }
+
+  Future<List<Map<String, dynamic>>> getSensoryLogs(int profileId) async {
+    final db = await database;
+    return db.query('sensory_logs',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'recorded_at DESC');
+  }
+
+  Future<int> insertSensoryLog(Map<String, dynamic> data) async {
+    final db = await database;
+    return db.insert('sensory_logs', data);
+  }
+
+  Future<List<Map<String, dynamic>>> getBloodDonations(int profileId) async {
+    final db = await database;
+    return db.query('blood_donations',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'donated_at DESC');
+  }
+
+  Future<int> insertBloodDonation(Map<String, dynamic> data) async {
+    final db = await database;
+    return db.insert('blood_donations', data);
+  }
+
+  Future<void> deleteBloodDonation(int id) async {
+    final db = await database;
+    await db.delete('blood_donations', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Map<String, dynamic>>> getCycleLogs(int profileId) async {
+    final db = await database;
+    return db.query('cycle_logs',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'date DESC');
+  }
+
+  Future<void> upsertCycleLog(int profileId, String date, Map<String, dynamic> data) async {
+    final db = await database;
+    final existing = await db.query('cycle_logs',
+        where: 'profile_id = ? AND date = ?', whereArgs: [profileId, date]);
+    if (existing.isEmpty) {
+      await db.insert('cycle_logs', {'profile_id': profileId, 'date': date, ...data});
+    } else {
+      await db.update('cycle_logs', data,
+          where: 'id = ?', whereArgs: [existing.first['id']]);
+    }
+  }
+
+  Future<void> deleteCycleLog(int id) async {
+    final db = await database;
+    await db.delete('cycle_logs', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Map<String, dynamic>>> getPregnancyLogs(int profileId, {String? logType}) async {
+    final db = await database;
+    if (logType != null) {
+      return db.query('pregnancy_logs',
+          where: 'profile_id = ? AND log_type = ?',
+          whereArgs: [profileId, logType],
+          orderBy: 'recorded_at DESC');
+    }
+    return db.query('pregnancy_logs',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'recorded_at DESC');
+  }
+
+  Future<int> insertPregnancyLog(Map<String, dynamic> data) async {
+    final db = await database;
+    return db.insert('pregnancy_logs', data);
+  }
+
+  Future<void> deletePregnancyLog(int id) async {
+    final db = await database;
+    await db.delete('pregnancy_logs', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<Map<String, dynamic>>> getUnlockedBadges(int profileId) async {
+    final db = await database;
+    return db.query('unlocked_badges',
+        where: 'profile_id = ?', whereArgs: [profileId], orderBy: 'unlocked_at DESC');
+  }
+
+  Future<void> unlockBadge(int profileId, String badgeId) async {
+    final db = await database;
+    await db.insert(
+      'unlocked_badges',
+      {
+        'profile_id': profileId,
+        'badge_id': badgeId,
+        'unlocked_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<void> deleteSymptom(int id) async {
+    final db = await database;
+    await db.delete('symptom_logs', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteVital(int id) async {
+    final db = await database;
+    await db.delete('vitals_logs', where: 'id = ?', whereArgs: [id]);
+  }
+
   // ---------------- Backup, Storage Summary & Reset ----------------
   Future<Map<String, int>> getStorageSummary() async {
     final db = await database;
@@ -994,6 +1299,13 @@ class AppDatabase {
     final moods = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM mood_journal_logs')) ?? 0;
     final quits = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM quit_trackers')) ?? 0;
     final caffeine = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM caffeine_logs')) ?? 0;
+    final appointments = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM appointments')) ?? 0;
+    final vaccines = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM vaccinations')) ?? 0;
+    final expenses = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM health_expenses')) ?? 0;
+    final medBox = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM medicine_box')) ?? 0;
+    final screeners = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM screener_logs')) ?? 0;
+    final donations = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM blood_donations')) ?? 0;
+    final cycle = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM cycle_logs')) ?? 0;
     return {
       'profiles': profiles,
       'meds': meds,
@@ -1008,13 +1320,20 @@ class AppDatabase {
       'moods': moods,
       'quits': quits,
       'caffeine': caffeine,
+      'appointments': appointments,
+      'vaccines': vaccines,
+      'expenses': expenses,
+      'med_box': medBox,
+      'screeners': screeners,
+      'donations': donations,
+      'cycle': cycle,
     };
   }
 
   Future<String> exportAllDataJson() async {
     final db = await database;
     final payload = {
-      'version': 4,
+      'version': 6,
       'exported_at': DateTime.now().toIso8601String(),
       'profiles': await db.query('profiles'),
       'medicines': await db.query('medicines'),
@@ -1025,6 +1344,16 @@ class AppDatabase {
       'symptom_logs': await db.query('symptom_logs'),
       'custom_foods': await db.query('custom_foods'),
       'food_logs': await db.query('food_logs'),
+      'medicine_box': await db.query('medicine_box'),
+      'appointments': await db.query('appointments'),
+      'vaccinations': await db.query('vaccinations'),
+      'health_expenses': await db.query('health_expenses'),
+      'screener_logs': await db.query('screener_logs'),
+      'sensory_logs': await db.query('sensory_logs'),
+      'blood_donations': await db.query('blood_donations'),
+      'cycle_logs': await db.query('cycle_logs'),
+      'pregnancy_logs': await db.query('pregnancy_logs'),
+      'unlocked_badges': await db.query('unlocked_badges'),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -1059,6 +1388,15 @@ class AppDatabase {
       await txn.delete('mood_journal_logs');
       await txn.delete('quit_trackers');
       await txn.delete('caffeine_logs');
+      await txn.delete('medicine_box');
+      await txn.delete('appointments');
+      await txn.delete('vaccinations');
+      await txn.delete('screener_logs');
+      await txn.delete('sensory_logs');
+      await txn.delete('blood_donations');
+      await txn.delete('cycle_logs');
+      await txn.delete('pregnancy_logs');
+      await txn.delete('unlocked_badges');
       await txn.delete('profiles');
 
       for (final row in profiles) {
@@ -1087,6 +1425,23 @@ class AppDatabase {
       }
       for (final row in foodLogs) {
         await txn.insert('food_logs', row, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final table in [
+        'medicine_box',
+        'appointments',
+        'vaccinations',
+        'health_expenses',
+        'screener_logs',
+        'sensory_logs',
+        'blood_donations',
+        'cycle_logs',
+        'pregnancy_logs',
+        'unlocked_badges',
+      ]) {
+        final rows = (decoded[table] as List? ?? []).cast<Map<String, dynamic>>();
+        for (final row in rows) {
+          await txn.insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
       }
     });
 
@@ -1138,6 +1493,15 @@ class AppDatabase {
       await txn.delete('mood_journal_logs');
       await txn.delete('quit_trackers');
       await txn.delete('caffeine_logs');
+      await txn.delete('medicine_box');
+      await txn.delete('appointments');
+      await txn.delete('vaccinations');
+      await txn.delete('screener_logs');
+      await txn.delete('sensory_logs');
+      await txn.delete('blood_donations');
+      await txn.delete('cycle_logs');
+      await txn.delete('pregnancy_logs');
+      await txn.delete('unlocked_badges');
       await txn.delete('profiles');
       await txn.delete('offline_lab_dictionary');
       await txn.rawDelete('DELETE FROM sqlite_sequence');

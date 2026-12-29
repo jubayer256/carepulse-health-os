@@ -8,6 +8,7 @@ import '../../../core/widgets/app_popup.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/premium_animations.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../home/widgets/hydration_sheet.dart';
 import '../../tools/widgets/food_detail_sheets.dart';
@@ -294,14 +295,10 @@ class _TodayTabState extends ConsumerState<TodayTab>
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 10,
-                      color: AppColors.info,
-                      backgroundColor: AppColors.info.withValues(alpha: 0.14),
-                    ),
+                  LiquidWaveWidget(
+                    progress: progress,
+                    height: 52,
+                    reduceAnimations: settings.reduceAnimations,
                   ),
                   const SizedBox(height: 12),
                   ValueListenableBuilder<String>(
@@ -336,6 +333,10 @@ class _TodayTabState extends ConsumerState<TodayTab>
                                 drinkType: _drinkTypeVN.value,
                               );
                               ref.read(dataRefreshTickProvider.notifier).state++;
+                              if (water < goal && (water + ml) >= goal && context.mounted) {
+                                ConfettiBurstOverlay.show(context);
+                                AppToast.show(context, '100% Hydration Goal Reached! ✓');
+                              }
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 10),

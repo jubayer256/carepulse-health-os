@@ -6,6 +6,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/premium_animations.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/sliding_segmented_control.dart';
 
@@ -314,37 +315,19 @@ class _MindTabState extends ConsumerState<MindTab>
                   return AnimatedBuilder(
                     animation: _breathCtrl,
                     builder: (context, _) {
-                      final scale = 0.68 + (_breathCtrl.value * 0.42);
+                      final isExhale = _breathCtrl.status == AnimationStatus.reverse;
                       final phase = !active
                           ? 'Tap Start'
-                          : (_breathCtrl.status == AnimationStatus.reverse
-                              ? 'Exhale Slowly'
-                              : 'Inhale Deeply');
+                          : (isExhale ? 'Exhale Slowly' : 'Inhale Deeply');
+                      final color = !active
+                          ? AppColors.primary
+                          : (isExhale ? AppColors.success : AppColors.info);
                       return Column(
                         children: [
-                          Transform.scale(
-                            scale: scale,
-                            child: Container(
-                              width: 122,
-                              height: 122,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.primary.withValues(alpha: 0.16),
-                                border:
-                                    Border.all(color: AppColors.primary, width: 2.5),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  phase,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          BreathingLotusWidget(
+                            progress: active ? _breathCtrl.value : 0.2,
+                            color: color,
+                            phaseLabel: phase,
                           ),
                           const SizedBox(height: 16),
                           FilledButton.tonalIcon(

@@ -78,6 +78,17 @@ class AppSettingsState {
   final String flossDate;
   final String brushReplacedIso;
 
+  // V6 Clinical, Emergency & Women's Care
+  final String currencySymbol;
+  final String emergencyNumber;
+  final int inhalerPuffsRemaining;
+  final int inhalerCapacity;
+  final String lastFeverDoseIso;
+  final bool womensCareEnabled;
+  final bool pregnancyModeEnabled;
+  final int pregnancyWeek;
+  final Set<String> hospitalBagChecked;
+
   const AppSettingsState({
     this.themeMode = ThemeMode.system,
     this.accentTheme = 'teal',
@@ -126,6 +137,15 @@ class AppSettingsState {
     this.brushPmDate = '',
     this.flossDate = '',
     this.brushReplacedIso = '',
+    this.currencySymbol = '৳',
+    this.emergencyNumber = '999',
+    this.inhalerPuffsRemaining = 200,
+    this.inhalerCapacity = 200,
+    this.lastFeverDoseIso = '',
+    this.womensCareEnabled = false,
+    this.pregnancyModeEnabled = false,
+    this.pregnancyWeek = 12,
+    this.hospitalBagChecked = const {},
   });
 
   Color get accentColor {
@@ -185,6 +205,15 @@ class AppSettingsState {
     String? brushPmDate,
     String? flossDate,
     String? brushReplacedIso,
+    String? currencySymbol,
+    String? emergencyNumber,
+    int? inhalerPuffsRemaining,
+    int? inhalerCapacity,
+    String? lastFeverDoseIso,
+    bool? womensCareEnabled,
+    bool? pregnancyModeEnabled,
+    int? pregnancyWeek,
+    Set<String>? hospitalBagChecked,
   }) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -234,6 +263,15 @@ class AppSettingsState {
       brushPmDate: brushPmDate ?? this.brushPmDate,
       flossDate: flossDate ?? this.flossDate,
       brushReplacedIso: brushReplacedIso ?? this.brushReplacedIso,
+      currencySymbol: currencySymbol ?? this.currencySymbol,
+      emergencyNumber: emergencyNumber ?? this.emergencyNumber,
+      inhalerPuffsRemaining: inhalerPuffsRemaining ?? this.inhalerPuffsRemaining,
+      inhalerCapacity: inhalerCapacity ?? this.inhalerCapacity,
+      lastFeverDoseIso: lastFeverDoseIso ?? this.lastFeverDoseIso,
+      womensCareEnabled: womensCareEnabled ?? this.womensCareEnabled,
+      pregnancyModeEnabled: pregnancyModeEnabled ?? this.pregnancyModeEnabled,
+      pregnancyWeek: pregnancyWeek ?? this.pregnancyWeek,
+      hospitalBagChecked: hospitalBagChecked ?? this.hospitalBagChecked,
     );
   }
 }
@@ -301,6 +339,15 @@ class AppSettingsNotifier extends StateNotifier<AppSettingsState> {
       brushPmDate: p.getString('brush_pm_date') ?? '',
       flossDate: p.getString('floss_date') ?? '',
       brushReplacedIso: p.getString('brush_replaced_iso') ?? '',
+      currencySymbol: p.getString('currency_symbol') ?? '৳',
+      emergencyNumber: p.getString('emergency_number') ?? '999',
+      inhalerPuffsRemaining: p.getInt('inhaler_puffs_remaining') ?? 200,
+      inhalerCapacity: p.getInt('inhaler_capacity') ?? 200,
+      lastFeverDoseIso: p.getString('last_fever_dose_iso') ?? '',
+      womensCareEnabled: p.getBool('womens_care_enabled') ?? false,
+      pregnancyModeEnabled: p.getBool('pregnancy_mode_enabled') ?? false,
+      pregnancyWeek: p.getInt('pregnancy_week') ?? 12,
+      hospitalBagChecked: (p.getStringList('hospital_bag_checked') ?? []).toSet(),
     );
   }
 
@@ -347,6 +394,60 @@ class AppSettingsNotifier extends StateNotifier<AppSettingsState> {
   Future<void> toggleLanguage(bool isBn) async {
     state = state.copyWith(isBengali: isBn);
     await _saveBool('is_bengali', isBn);
+  }
+
+  Future<void> setCurrencySymbol(String symbol) async {
+    state = state.copyWith(currencySymbol: symbol);
+    await _saveString('currency_symbol', symbol);
+  }
+
+  Future<void> setEmergencyNumber(String number) async {
+    state = state.copyWith(emergencyNumber: number);
+    await _saveString('emergency_number', number);
+  }
+
+  Future<void> takeInhalerPuff() async {
+    final next = (state.inhalerPuffsRemaining - 1).clamp(0, state.inhalerCapacity);
+    state = state.copyWith(inhalerPuffsRemaining: next);
+    await _saveInt('inhaler_puffs_remaining', next);
+  }
+
+  Future<void> refillInhaler({int capacity = 200}) async {
+    state = state.copyWith(inhalerCapacity: capacity, inhalerPuffsRemaining: capacity);
+    await _saveInt('inhaler_capacity', capacity);
+    await _saveInt('inhaler_puffs_remaining', capacity);
+  }
+
+  Future<void> logFeverDoseNow() async {
+    final iso = DateTime.now().toIso8601String();
+    state = state.copyWith(lastFeverDoseIso: iso);
+    await _saveString('last_fever_dose_iso', iso);
+  }
+
+  Future<void> setWomensCareEnabled(bool enabled) async {
+    state = state.copyWith(womensCareEnabled: enabled);
+    await _saveBool('womens_care_enabled', enabled);
+  }
+
+  Future<void> setPregnancyModeEnabled(bool enabled) async {
+    state = state.copyWith(pregnancyModeEnabled: enabled);
+    await _saveBool('pregnancy_mode_enabled', enabled);
+  }
+
+  Future<void> setPregnancyWeek(int week) async {
+    final w = week.clamp(1, 42);
+    state = state.copyWith(pregnancyWeek: w);
+    await _saveInt('pregnancy_week', w);
+  }
+
+  Future<void> toggleHospitalBagItem(String item) async {
+    final next = Set<String>.from(state.hospitalBagChecked);
+    if (!next.add(item)) {
+      next.remove(item);
+    }
+    state = state.copyWith(hospitalBagChecked: next);
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('hospital_bag_checked', next.toList());
   }
 
   Future<void> toggleReduceAnimations(bool value) async {
@@ -698,4 +799,82 @@ final todayCaffeineLogsProvider = FutureProvider<List<Map<String, dynamic>>>((re
   ref.watch(dataRefreshTickProvider);
   final activeId = ref.watch(appSettingsProvider).activeProfileId;
   return AppDatabase.instance.getTodayCaffeineLogs(activeId);
+});
+
+final symptomsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getSymptoms(activeId, limit: 30);
+});
+
+final feverLogsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getVitals(activeId, type: 'temp', limit: 24);
+});
+
+final heartRateLogsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getVitals(activeId, type: 'hr', limit: 24);
+});
+
+final medicineBoxProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getMedicineBox(activeId);
+});
+
+final appointmentsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getAppointments(activeId);
+});
+
+final vaccinationsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getVaccinations(activeId);
+});
+
+final expensesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getExpenses(activeId);
+});
+
+final screenerLogsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getScreenerLogs(activeId);
+});
+
+final sensoryLogsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getSensoryLogs(activeId);
+});
+
+final bloodDonationsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getBloodDonations(activeId);
+});
+
+final cycleLogsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getCycleLogs(activeId);
+});
+
+final pregnancyLogsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getPregnancyLogs(activeId);
+});
+
+final badgesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(dataRefreshTickProvider);
+  final activeId = ref.watch(appSettingsProvider).activeProfileId;
+  return AppDatabase.instance.getUnlockedBadges(activeId);
 });

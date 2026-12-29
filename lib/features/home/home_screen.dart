@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/disclaimer_banner.dart';
 import '../../core/widgets/health_ring_card.dart';
 import '../../core/widgets/language_pill_toggle.dart';
+import '../../core/widgets/premium_animations.dart';
 import '../../core/widgets/pressable_scale.dart';
 import '../../core/widgets/staggered_entrance.dart';
 import 'widgets/customize_home_sheet.dart';
@@ -146,12 +147,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Header: Greeting + Clickable Profile Pill + Health Score + EN|BN + Settings Gear
+                // Top Header: Living Ambient Aura + Greeting + Clickable Profile Pill + Health Score + EN|BN + Settings Gear
                 StaggeredEntrance(
                   index: 0,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                  child: AmbientHeaderAura(
+                    reduceAnimations: settings.reduceAnimations,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -290,15 +293,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         color: AppColors.success,
                                       ),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        '$healthScore/100',
+                                      AnimatedCounterText(
+                                        value: healthScore.toDouble(),
+                                        suffix: '/100',
                                         style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
                                           color: AppColors.success,
-                                          fontFeatures: [
-                                            FontFeature.tabularFigures(),
-                                          ],
                                         ),
                                       ),
                                     ],
@@ -313,6 +314,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ],
                   ),
+                ),
                 ),
                 const SizedBox(height: 16),
 
@@ -588,6 +590,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 await AppDatabase.instance
                                     .markMedicineTaken(medId);
                                 ref.read(dataRefreshTickProvider.notifier).state++;
+                                if (totalMeds > 0 && (takenMeds + 1) >= totalMeds && context.mounted) {
+                                  ConfettiBurstOverlay.show(context);
+                                }
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
